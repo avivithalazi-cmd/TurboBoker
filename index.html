@@ -1,4 +1,4 @@
-<!-- טורבו בוקר | Version 3.5 -->
+<!-- טורבו בוקר | Version 3.6 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -668,7 +668,7 @@
       <div class="checkbox-row">
         <div>
           <div style="font-size:14px; font-weight:700;">נדנוד חוזר בזמן הקימה</div>
-          <div style="font-size:12px; color:var(--muted);">התראה חוזרת כל 90 שניות עד שמשלימים קימה</div>
+          <div style="font-size:12px; color:var(--muted);">התראה חוזרת כל דקה עד שמשלימים קימה</div>
         </div>
         <input type="checkbox" id="cfgWakeNag" style="width:20px; height:20px;" />
       </div>
@@ -685,9 +685,10 @@
   </div>
 
   <script>
-    const SCHEMA_VERSION = 3.5;
-    const STORAGE_KEY = "turbo_boker_state_v3_5";
+    const SCHEMA_VERSION = 3.6;
+    const STORAGE_KEY = "turbo_boker_state_v3_6";
     const PREP_BUFFER_MINUTES = 10;
+    const WAKE_NAG_INTERVAL_MS = 60000;
 
     const DEFAULT_MORNING_TASKS = [
       { id: "wake", icon: "🛏️", title: "לקום מהמיטה", sub: "רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לעבור לשלב הבא.", requiresSelfie: true },
@@ -766,7 +767,7 @@
     }
 
     let audioCtx = null;
-    function playBeep(freq = 740, duration = 0.16, count = 1) {
+    function playBeep(freq = 920, duration = 0.18, count = 4, waveType = "triangle", peakGain = 0.24) {
       if (!state.soundEnabled) return;
       try {
         if (!audioCtx) {
@@ -777,13 +778,14 @@
           audioCtx.resume();
         }
         for (let i = 0; i < count; i++) {
-          const start = audioCtx.currentTime + i * (duration + 0.08);
+          const start = audioCtx.currentTime + i * (duration + 0.07);
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.12, start);
-          gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+          osc.type = waveType;
+          const stepFreq = i % 2 === 0 ? freq : Math.round(freq * 1.22);
+          osc.frequency.setValueAtTime(stepFreq, start);
+          gain.gain.setValueAtTime(peakGain, start);
+          gain.gain.exponentialRampToValueAtTime(0.004, start + duration);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
           osc.start(start);
@@ -844,7 +846,7 @@
       if (!state.morning.completedIds.includes(task.id)) {
         state.morning.completedIds.push(task.id);
       }
-      playBeep(880, 0.14, 2);
+      playBeep(880, 0.14, 2, "triangle", 0.2);
 
       const nextIdx = DEFAULT_MORNING_TASKS.findIndex(t => !state.morning.completedIds.includes(t.id));
       state.morning.currentIndex = nextIdx === -1 ? DEFAULT_MORNING_TASKS.length : nextIdx;
@@ -877,7 +879,7 @@
           state.morning.selfieDataUrl = canvas.toDataURL("image/jpeg", 0.72);
           state.morning.selfieBypassed = false;
           saveState();
-          playBeep(960, 0.15, 2);
+          playBeep(960, 0.15, 2, "triangle", 0.22);
           renderAll();
         };
         img.src = ev.target.result;
@@ -891,7 +893,7 @@
         state.evening.completedIds = state.evening.completedIds.filter(x => x !== id);
       } else {
         state.evening.completedIds.push(id);
-        playBeep(820, 0.14, 1);
+        playBeep(820, 0.14, 1, "triangle", 0.2);
       }
       saveState();
       renderAll();
@@ -1075,14 +1077,14 @@
           alertBanner.textContent = `💊 חלון 10 הדקות האחרונות: לקחת ריטלין ולהתארגן ליציאה ב-${state.settings.leaveTarget} (נותרו ${remToLeave} דק׳).`;
         }
 
-        if (state.settings.wakeNag && Date.now() - (state.morning.lastNagAt || 0) >= 90000) {
+        if (state.settings.wakeNag && Date.now() - (state.morning.lastNagAt || 0) >= WAKE_NAG_INTERVAL_MS) {
           state.morning.lastNagAt = Date.now();
           saveState();
           if (isWakeStep) {
-            playBeep(880, 0.16, 3);
+            playBeep(920, 0.18, 4, "triangle", 0.25);
             focusCard.classList.add("wake-alert");
           } else if (stepSecs >= 180) {
-            playBeep(620, 0.14, 2);
+            playBeep(680, 0.15, 2, "triangle", 0.2);
           }
         }
 
