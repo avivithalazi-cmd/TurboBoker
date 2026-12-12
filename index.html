@@ -1,4 +1,4 @@
-<!-- טורבו בוקר | Version 3.4 -->
+<!-- טורבו בוקר | Version 3.5 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -289,6 +289,32 @@
       margin: 8px auto 6px;
     }
 
+    .meal-phone-box {
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .meal-phone-box.expired {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .meal-countdown {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #4ade80;
+      margin: 6px 0;
+    }
+
+    .meal-phone-box.expired .meal-countdown {
+      color: #f87171;
+    }
+
     .btn-primary {
       width: 100%;
       border: none;
@@ -341,43 +367,6 @@
       cursor: pointer;
       margin-top: 8px;
       display: inline-block;
-    }
-
-    .gate-card {
-      border: 2px solid rgba(245, 158, 11, 0.45);
-      background: linear-gradient(180deg, #24263b 0%, #1c2235 100%);
-    }
-
-    .gate-card.unlocked {
-      border-color: rgba(34, 197, 94, 0.65);
-      background: linear-gradient(180deg, #162b24 0%, #14222b 100%);
-    }
-
-    .gate-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .gate-title {
-      font-size: 18px;
-      font-weight: 900;
-      margin: 0;
-    }
-
-    .phone-timer-big {
-      font-size: 34px;
-      font-weight: 900;
-      text-align: center;
-      margin: 10px 0;
-      font-variant-numeric: tabular-nums;
-      color: #4ade80;
-    }
-
-    .phone-timer-big.done {
-      color: #f87171;
     }
 
     .section-title {
@@ -581,6 +570,12 @@
           <div id="selfieStatusText" style="font-size:12px; color:var(--muted); margin-top:4px;">טרם צולמה תמונת סלפי להיום</div>
         </div>
 
+        <div class="meal-phone-box hidden" id="mealPhoneBox">
+          <div style="font-size:13px; font-weight:800; color:#4ade80;" id="mealPhoneTitle">📱 טלפון פתוח בזמן ארוחת הבוקר</div>
+          <div class="meal-countdown" id="mealCountdownDisplay">00:00</div>
+          <div style="font-size:12px; color:var(--muted);" id="mealPhoneSub">מוגבל עד 10 דקות לפני שעת היציאה</div>
+        </div>
+
         <input type="file" id="selfieInput" accept="image/*" capture="user" class="hidden" />
 
         <button class="btn-primary camera-btn" id="primaryActionBtn" onclick="handlePrimaryMorningAction()">
@@ -592,20 +587,6 @@
             בעיה במצלמה? אשר קימה ידנית
           </button>
         </div>
-      </div>
-
-      <div class="card gate-card" id="phoneGateCard">
-        <div class="gate-header">
-          <h2 class="gate-title">🍽️📱 ארוחת בוקר וטלפון (עד 10 דק׳ לפני יציאה)</h2>
-          <span class="pill warn" id="gateStatusPill">ממתין לסיום סידור תיק</span>
-        </div>
-        <p class="focus-sub" id="gateDesc" style="margin-bottom:8px;">
-          נפתח אחרי שווידאת סידור תיק. בזמן הזה הטלפון פתוח והארוחה מוגבלת עד 10 דקות לפני שעת היציאה, ואז נותרות 10 דקות לריטלין ויציאה.
-        </p>
-        <div class="phone-timer-big hidden" id="phoneCountdownDisplay">00:00</div>
-        <button class="btn-secondary" id="gateActionBtn" onclick="handleGateAction()">
-          התחל ארוחת בוקר וטלפון עד 10 דק׳ לפני יציאה
-        </button>
       </div>
 
       <div class="card">
@@ -704,17 +685,17 @@
   </div>
 
   <script>
-    const SCHEMA_VERSION = 3.4;
-    const STORAGE_KEY = "turbo_boker_state_v3_4";
+    const SCHEMA_VERSION = 3.5;
+    const STORAGE_KEY = "turbo_boker_state_v3_5";
     const PREP_BUFFER_MINUTES = 10;
 
     const DEFAULT_MORNING_TASKS = [
       { id: "wake", icon: "🛏️", title: "לקום מהמיטה", sub: "רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לעבור לשלב הבא.", requiresSelfie: true },
       { id: "dress", icon: "👕", title: "להתלבש", sub: "בגדים מלאים כולל נעליים. משימה אחת בכל פעם!" },
       { id: "brush", icon: "🪥", title: "לצחצח שיניים", sub: "צחצוח יסודי ושטיפת פנים." },
-      { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת — אחרי זה נפתח שלב ארוחת הבוקר והטלפון." },
-      { id: "breakfast", icon: "🥣📱", title: "ארוחת בוקר (טלפון פתוח)", sub: "מתחיל אחרי וידוא התיק. הטלפון פתוח והזמן מוגבל עד 10 דקות לפני שעת היציאה." },
-      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין ולצאת", sub: "חלון של 10 דקות אחרונות לפני היציאה: לקחת ריטלין עם מים ולהתארגן ליציאה." }
+      { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת — מיד אחרי זה מתחילה ארוחת הבוקר עם הטלפון." },
+      { id: "breakfast", icon: "🥣📱", title: "ארוחת בוקר (טלפון פתוח)", sub: "הטלפון פתוח בזמן הארוחה והזמן מוגבל עד 10 דקות לפני שעת היציאה." },
+      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין ולצאת", sub: "10 דקות אחרונות לפני היציאה: לקחת כדור ריטלין עם מים ולהתארגן ליציאה." }
     ];
 
     const DEFAULT_EVENING_TASKS = [
@@ -747,9 +728,7 @@
           stepStartedAt: Date.now(),
           lastNagAt: 0,
           selfieDataUrl: null,
-          selfieBypassed: false,
-          breakfastWindowStarted: false,
-          breakfastEndsAt: null
+          selfieBypassed: false
         },
         evening: {
           completedIds: []
@@ -872,10 +851,6 @@
       state.morning.stepStartedAt = Date.now();
       state.morning.lastNagAt = 0;
 
-      if (task.id === "bag") {
-        startBreakfastAndPhoneWindow();
-      }
-
       saveState();
       renderAll();
     }
@@ -910,24 +885,6 @@
       reader.readAsDataURL(file);
     });
 
-    function startBreakfastAndPhoneWindow() {
-      const cutoff = getBreakfastCutoffDate();
-      state.morning.breakfastWindowStarted = true;
-      state.morning.breakfastEndsAt = cutoff.getTime();
-      saveState();
-      playBeep(660, 0.2, 2);
-    }
-
-    function isBagVerified() {
-      return state.morning.completedIds.includes("bag");
-    }
-
-    function handleGateAction() {
-      if (!isBagVerified()) return;
-      startBreakfastAndPhoneWindow();
-      renderAll();
-    }
-
     function toggleEveningTask(id) {
       const exists = state.evening.completedIds.includes(id);
       if (exists) {
@@ -948,9 +905,7 @@
           stepStartedAt: Date.now(),
           lastNagAt: 0,
           selfieDataUrl: null,
-          selfieBypassed: false,
-          breakfastWindowStarted: false,
-          breakfastEndsAt: null
+          selfieBypassed: false
         };
       } else {
         state.evening.completedIds = [];
@@ -1024,9 +979,6 @@
       state.settings.phoneMinutes = Math.max(5, Math.min(45, Number(document.getElementById("cfgPhoneMins").value) || 20));
       state.settings.requireSelfie = document.getElementById("cfgRequireSelfie").checked;
       state.settings.wakeNag = document.getElementById("cfgWakeNag").checked;
-      if (state.morning.breakfastWindowStarted) {
-        state.morning.breakfastEndsAt = getBreakfastCutoffDate().getTime();
-      }
       saveState();
       closeParentModal();
       renderAll();
@@ -1075,11 +1027,16 @@
       const selfieBox = document.getElementById("selfieBox");
       const selfiePreview = document.getElementById("selfiePreview");
       const selfieStatus = document.getElementById("selfieStatusText");
+      const mealPhoneBox = document.getElementById("mealPhoneBox");
+      const mealCountdown = document.getElementById("mealCountdownDisplay");
+      const mealPhoneSub = document.getElementById("mealPhoneSub");
       const primaryBtn = document.getElementById("primaryActionBtn");
       const skipSelfieBtn = document.getElementById("skipSelfieBtn");
 
       focusCard.classList.remove("wake-alert");
       alertBanner.classList.add("hidden");
+      mealPhoneBox.classList.add("hidden");
+      mealPhoneBox.classList.remove("expired");
 
       if (!allDone) {
         const task = DEFAULT_MORNING_TASKS[idx] || DEFAULT_MORNING_TASKS[0];
@@ -1099,10 +1056,23 @@
           }
         }
 
-        if (task.id === "ritalin" && now >= cutoffDate) {
-          const remToLeave = Math.max(0, Math.ceil((leaveDate - now) / 60000));
+        if (task.id === "breakfast") {
+          mealPhoneBox.classList.remove("hidden");
+          const remSecs = Math.floor((cutoffDate.getTime() - now.getTime()) / 1000);
+          if (remSecs > 0) {
+            mealCountdown.textContent = formatMMSS(remSecs);
+            mealPhoneSub.textContent = `הטלפון פתוח עד ${formatClock(cutoffDate)} (10 דקות לפני היציאה ב-${state.settings.leaveTarget}).`;
+          } else {
+            mealPhoneBox.classList.add("expired");
+            mealCountdown.textContent = "00:00";
+            mealPhoneSub.textContent = `הגיעה השעה לסגור ארוחה וטלפון (${formatClock(cutoffDate)}). נותרות 10 דקות לריטלין ויציאה.`;
+          }
+        }
+
+        if (task.id === "ritalin") {
+          const remToLeave = Math.max(0, Math.ceil((leaveDate.getTime() - now.getTime()) / 60000));
           alertBanner.classList.remove("hidden");
-          alertBanner.textContent = `💊 זמן ריטלין והתארגנות אחרונה: נותרו ${remToLeave} דקות עד ליציאה ב-${state.settings.leaveTarget}.`;
+          alertBanner.textContent = `💊 חלון 10 הדקות האחרונות: לקחת ריטלין ולהתארגן ליציאה ב-${state.settings.leaveTarget} (נותרו ${remToLeave} דק׳).`;
         }
 
         if (state.settings.wakeNag && Date.now() - (state.morning.lastNagAt || 0) >= 90000) {
@@ -1153,49 +1123,6 @@
         skipSelfieBtn.classList.add("hidden");
         primaryBtn.className = "btn-primary";
         primaryBtn.textContent = "התחל סבב בוקר חדש";
-      }
-
-      const gateCard = document.getElementById("phoneGateCard");
-      const gatePill = document.getElementById("gateStatusPill");
-      const gateDesc = document.getElementById("gateDesc");
-      const phoneDisp = document.getElementById("phoneCountdownDisplay");
-      const gateBtn = document.getElementById("gateActionBtn");
-
-      const bagDone = isBagVerified();
-      const breakfastDone = state.morning.completedIds.includes("breakfast");
-      const remSecsToCutoff = Math.floor((cutoffDate.getTime() - Date.now()) / 1000);
-
-      gateCard.classList.toggle("unlocked", bagDone && !breakfastDone);
-
-      if (!bagDone) {
-        gatePill.className = "pill warn";
-        gatePill.textContent = "נפתח אחרי וידוא תיק";
-        gateDesc.textContent = `יתחיל מיד אחרי שתוודא שסידרת תיק, וייסגר ב-${formatClock(cutoffDate)} (10 דקות לפני היציאה) לטובת ריטלין ויציאה.`;
-        phoneDisp.classList.add("hidden");
-        gateBtn.textContent = "קודם ודא סידור תיק";
-      } else if (breakfastDone) {
-        gatePill.className = "pill success";
-        gatePill.textContent = "ארוחה וטלפון הסתיימו";
-        gateDesc.textContent = `כעת חלון 10 הדקות האחרונות שלפני היציאה (${state.settings.leaveTarget}): ריטלין והתארגנות אחרונה.`;
-        phoneDisp.classList.add("hidden");
-        gateBtn.textContent = "ארוחת הבוקר הושלמה";
-      } else {
-        phoneDisp.classList.remove("hidden");
-        if (remSecsToCutoff > 0) {
-          gatePill.className = "pill success";
-          gatePill.textContent = `פתוח • נסגר ב-${formatClock(cutoffDate)}`;
-          gateDesc.textContent = `הטלפון פתוח בזמן ארוחת הבוקר. הסגירה ב-${formatClock(cutoffDate)} משאירה 10 דקות לריטלין ויציאה.`;
-          phoneDisp.classList.remove("done");
-          phoneDisp.textContent = formatMMSS(remSecsToCutoff);
-          gateBtn.textContent = `סנכרן ספירה עד ${formatClock(cutoffDate)}`;
-        } else {
-          gatePill.className = "pill danger";
-          gatePill.textContent = "עבר זמן הארוחה – עוברים לריטלין";
-          gateDesc.textContent = `הגיעה שעת הסגירה (${formatClock(cutoffDate)}). נותרות 10 דקות לריטלין וליציאה לבית הספר.`;
-          phoneDisp.classList.add("done");
-          phoneDisp.textContent = "00:00";
-          gateBtn.textContent = "סגור טלפון ועבור לריטלין";
-        }
       }
 
       document.getElementById("morningProgressCount").textContent =
