@@ -1,4 +1,4 @@
-<!-- טורבו בוקר | Version 3.1 -->
+<!-- טורבו בוקר | Version 3.2 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-title" content="טורבו בוקר" />
   <title>טורבו בוקר ⚡</title>
-  <link rel="icon" type="image/png" href="./Code_Generated_Image.png" />
-  <link rel="apple-touch-icon" href="./Code_Generated_Image.png" />
+  <link rel="icon" type="image/png" href="./turbo_boker_icon_192.png" />
+  <link rel="apple-touch-icon" href="./turbo_boker_icon_192.png" />
   <style>
     :root {
       --bg: #0f172a;
@@ -526,7 +526,7 @@
       display: none !important;
     }
   </style>
-</head>
+  </head>
 <body>
   <div class="app">
     <div class="topbar">
@@ -637,5 +637,614 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <h2 style="margin:0 0 6px;">🔐 אימות הורים</h2>
+      <p id="authQuestionText" style="margin:0 0 12px; font-size:15px; font-weight:700;"></p>
+      <div class="field">
+        <input type="number" id="authAnswerInput" placeholder="הקלד תשובה" />
+      </div>
+      <div id="authErrorText" class="alert-banner hidden" style="margin-bottom:10px;">
+        תשובה שגויה, נסי שוב.
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" style="margin-top:0;" onclick="closeAuthModal()">ביטול</button>
+        <button class="btn-primary" style="padding:12px; font-size:15px;" onclick="verifyAuthAnswer()">אישור</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="parentModal">
-    <div class="
+    <div class="modal">
+      <h2 style="margin:0 0 6px;">⚙️ הגדרות הורים — טורבו בוקר</h2>
+      <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">
+        שינוי שעות היעד, משך זמן הטלפון והארוחה, ואישור סלפי לקימה.
+      </p>
+
+      <div class="field">
+        <label for="cfgWakeTime">שעת יעד לקימה מהמיטה</label>
+        <input type="time" id="cfgWakeTime" />
+      </div>
+
+      <div class="field">
+        <label for="cfgLeaveTime">שעת יעד ליציאה מבית הספר</label>
+        <input type="time" id="cfgLeaveTime" />
+      </div>
+
+      <div class="field">
+        <label for="cfgPhoneMins">משך זמן ארוחת בוקר + טלפון (דקות)</label>
+        <input type="number" id="cfgPhoneMins" min="5" max="45" />
+      </div>
+
+      <div class="checkbox-row">
+        <div>
+          <div style="font-size:14px; font-weight:700;">דרוש צילום סלפי לקימה</div>
+          <div style="font-size:12px; color:var(--muted);">מחייב צילום כדי לעבור ממשימת הקימה</div>
+        </div>
+        <input type="checkbox" id="cfgRequireSelfie" style="width:20px; height:20px;" />
+      </div>
+
+      <div class="checkbox-row">
+        <div>
+          <div style="font-size:14px; font-weight:700;">נדנוד חוזר בזמן הקימה</div>
+          <div style="font-size:12px; color:var(--muted);">התראה חוזרת כל 90 שניות עד שמשלימים קימה</div>
+        </div>
+        <input type="checkbox" id="cfgWakeNag" style="width:20px; height:20px;" />
+      </div>
+
+      <button class="btn-secondary" style="margin-top:0; margin-bottom:8px; color:#fca5a5;" onclick="fullResetApp()">
+        🔄 איפוס מלא של האפליקציה והנתונים
+      </button>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" style="margin-top:0;" onclick="closeParentModal()">ביטול</button>
+        <button class="btn-primary" style="padding:12px; font-size:15px;" onclick="saveParentSettings()">שמור הגדרות</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCHEMA_VERSION = 3;
+    const STORAGE_KEY = "turbo_boker_state_v3";
+
+    const DEFAULT_MORNING_TASKS = [
+      { id: "wake", icon: "🛏️", title: "לקום מהמיטה", sub: "רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לעבור לשלב הבא.", requiresSelfie: true },
+      { id: "dress", icon: "👕", title: "להתלבש", sub: "בגדים מלאים כולל נעליים. משימה אחת בכל פעם!" },
+      { id: "brush", icon: "🪥", title: "לצחצח שיניים", sub: "צחצוח יסודי ושטיפת פנים." },
+      { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת." },
+      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין", sub: "לקחת עם כוס מים לפני שמתיישבים." }
+    ];
+
+    const DEFAULT_EVENING_TASKS = [
+      { id: "shower", icon: "🚿", title: "להתקלח", sub: "מקלחת ערב והתארגנות ללילה." },
+      { id: "dinner", icon: "🍽️", title: "לאכול ארוחת ערב", sub: "ארוחת ערב בנחת." },
+      { id: "pack_eve", icon: "🎒", title: "לסדר תיק למחר", sub: "להכין את התיק לבוקר כדי לחסוך זמן." }
+    ];
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function createDefaultState() {
+      return {
+        version: SCHEMA_VERSION,
+        dayKey: getTodayKey(),
+        activeTab: "morning",
+        soundEnabled: true,
+        settings: {
+          wakeTarget: "07:00",
+          leaveTarget: "07:50",
+          phoneMinutes: 20,
+          requireSelfie: true,
+          wakeNag: true
+        },
+        morning: {
+          currentIndex: 0,
+          completedIds: [],
+          stepStartedAt: Date.now(),
+          lastNagAt: 0,
+          selfieDataUrl: null,
+          selfieBypassed: false,
+          phoneTimerEndsAt: null,
+          phoneTimerStarted: false
+        },
+        evening: {
+          completedIds: []
+        }
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.version !== SCHEMA_VERSION) {
+          return createDefaultState();
+        }
+        const today = getTodayKey();
+        if (parsed.dayKey !== today) {
+          const fresh = createDefaultState();
+          fresh.settings = { ...fresh.settings, ...parsed.settings };
+          fresh.soundEnabled = parsed.soundEnabled !== undefined ? parsed.soundEnabled : true;
+          return fresh;
+        }
+        return parsed;
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let audioCtx = null;
+    function playBeep(freq = 740, duration = 0.16, count = 1) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        for (let i = 0; i < count; i++) {
+          const start = audioCtx.currentTime + i * (duration + 0.08);
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + duration);
+        }
+      } catch (e) {}
+    }
+
+    function parseTimeToTodayDate(hhmm) {
+      const [h, m] = (hhmm || "07:50").split(":").map(Number);
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h || 0, m || 0, 0, 0);
+    }
+
+    function formatClock(dateObj) {
+      return dateObj.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatMMSS(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds));
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      renderAll();
+    }
+
+    function handlePrimaryMorningAction() {
+      const idx = state.morning.currentIndex;
+      const task = DEFAULT_MORNING_TASKS[idx];
+      if (!task) {
+        resetCurrentMode();
+        return;
+      }
+
+      const needsSelfieNow = idx === 0 && state.settings.requireSelfie && !state.morning.selfieDataUrl && !state.morning.selfieBypassed;
+      if (needsSelfieNow) {
+        document.getElementById("selfieInput").click();
+        return;
+      }
+
+      completeMorningTaskAt(idx);
+    }
+
+    function completeMorningTaskAt(idx) {
+      const task = DEFAULT_MORNING_TASKS[idx];
+      if (!task) return;
+
+      if (!state.morning.completedIds.includes(task.id)) {
+        state.morning.completedIds.push(task.id);
+      }
+      playBeep(880, 0.14, 2);
+
+      const nextIdx = DEFAULT_MORNING_TASKS.findIndex(t => !state.morning.completedIds.includes(t.id));
+      state.morning.currentIndex = nextIdx === -1 ? DEFAULT_MORNING_TASKS.length : nextIdx;
+      state.morning.stepStartedAt = Date.now();
+      state.morning.lastNagAt = 0;
+
+      if (state.morning.currentIndex === DEFAULT_MORNING_TASKS.length && !state.morning.phoneTimerStarted) {
+        startPhoneTimer();
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function bypassSelfieOnce() {
+      state.morning.selfieBypassed = true;
+      saveState();
+      renderAll();
+    }
+
+    document.getElementById("selfieInput").addEventListener("change", function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          const size = 320;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, size, size);
+          state.morning.selfieDataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          state.morning.selfieBypassed = false;
+          saveState();
+          playBeep(960, 0.15, 2);
+          renderAll();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function startPhoneTimer() {
+      const mins = Number(state.settings.phoneMinutes) || 20;
+      state.morning.phoneTimerStarted = true;
+      state.morning.phoneTimerEndsAt = Date.now() + mins * 60 * 1000;
+      saveState();
+      playBeep(660, 0.2, 2);
+    }
+
+    function handleGateAction() {
+      const allDone = state.morning.completedIds.length === DEFAULT_MORNING_TASKS.length;
+      const now = new Date();
+      const leaveDate = parseTimeToTodayDate(state.settings.leaveTarget);
+      const phoneOpenDate = new Date(leaveDate.getTime() - (Number(state.settings.phoneMinutes) || 20) * 60 * 1000);
+
+      if (allDone || now >= phoneOpenDate || state.morning.phoneTimerStarted) {
+        startPhoneTimer();
+        renderAll();
+      }
+    }
+
+    function toggleEveningTask(id) {
+      const exists = state.evening.completedIds.includes(id);
+      if (exists) {
+        state.evening.completedIds = state.evening.completedIds.filter(x => x !== id);
+      } else {
+        state.evening.completedIds.push(id);
+        playBeep(820, 0.14, 1);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function resetCurrentMode() {
+      if (state.activeTab === "morning") {
+        state.morning = {
+          currentIndex: 0,
+          completedIds: [],
+          stepStartedAt: Date.now(),
+          lastNagAt: 0,
+          selfieDataUrl: null,
+          selfieBypassed: false,
+          phoneTimerEndsAt: null,
+          phoneTimerStarted: false
+        };
+      } else {
+        state.evening.completedIds = [];
+      }
+      saveState();
+      renderAll();
+    }
+
+    function fullResetApp() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      saveState();
+      closeParentModal();
+      renderAll();
+    }
+
+    let expectedAuthAnswer = null;
+
+    function openParentAuth() {
+      const a = Math.floor(Math.random() * 6) + 3;
+      const b = Math.floor(Math.random() * 6) + 2;
+      expectedAuthAnswer = a + b;
+      document.getElementById("authQuestionText").textContent = `כמה זה ${a} + ${b}?`;
+      document.getElementById("authAnswerInput").value = "";
+      document.getElementById("authErrorText").classList.add("hidden");
+      document.getElementById("authModal").classList.add("open");
+      setTimeout(() => document.getElementById("authAnswerInput").focus(), 50);
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.remove("open");
+      expectedAuthAnswer = null;
+    }
+
+    function verifyAuthAnswer() {
+      const val = Number(document.getElementById("authAnswerInput").value.trim());
+      if (val !== expectedAuthAnswer) {
+        document.getElementById("authErrorText").classList.remove("hidden");
+        return;
+      }
+      closeAuthModal();
+      document.getElementById("cfgWakeTime").value = state.settings.wakeTarget;
+      document.getElementById("cfgLeaveTime").value = state.settings.leaveTarget;
+      document.getElementById("cfgPhoneMins").value = state.settings.phoneMinutes;
+      document.getElementById("cfgRequireSelfie").checked = state.settings.requireSelfie;
+      document.getElementById("cfgWakeNag").checked = state.settings.wakeNag;
+      document.getElementById("parentModal").classList.add("open");
+    }
+
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    if (soundToggleBtn) {
+      soundToggleBtn.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        renderTopBar();
+      });
+    }
+
+    const openParentBtn = document.getElementById("openParentBtn");
+    if (openParentBtn) {
+      openParentBtn.addEventListener("click", openParentAuth);
+    }
+
+    function closeParentModal() {
+      document.getElementById("parentModal").classList.remove("open");
+    }
+
+    function saveParentSettings() {
+      state.settings.wakeTarget = document.getElementById("cfgWakeTime").value || "07:00";
+      state.settings.leaveTarget = document.getElementById("cfgLeaveTime").value || "07:50";
+      state.settings.phoneMinutes = Math.max(5, Math.min(45, Number(document.getElementById("cfgPhoneMins").value) || 20));
+      state.settings.requireSelfie = document.getElementById("cfgRequireSelfie").checked;
+      state.settings.wakeNag = document.getElementById("cfgWakeNag").checked;
+      saveState();
+      closeParentModal();
+      renderAll();
+    }
+
+    function renderTopBar() {
+      document.getElementById("soundToggleBtn").textContent = state.soundEnabled ? "🔊" : "🔇";
+      document.getElementById("dateSubtitle").textContent =
+        new Date().toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+
+      const isMorning = state.activeTab === "morning";
+      document.getElementById("tabMorning").className = `mode-btn morning ${isMorning ? "active" : ""}`;
+      document.getElementById("tabEvening").className = `mode-btn evening ${!isMorning ? "active" : ""}`;
+      document.getElementById("morningView").classList.toggle("hidden", !isMorning);
+      document.getElementById("morningHud").classList.toggle("hidden", !isMorning);
+      document.getElementById("eveningView").classList.toggle("hidden", isMorning);
+    }
+
+    function renderMorning() {
+      const now = new Date();
+      const leaveDate = parseTimeToTodayDate(state.settings.leaveTarget);
+      const wakeDate = parseTimeToTodayDate(state.settings.wakeTarget);
+      const phoneMins = Number(state.settings.phoneMinutes) || 20;
+      const phoneOpenDate = new Date(leaveDate.getTime() - phoneMins * 60 * 1000);
+
+      document.getElementById("clockNow").textContent = formatClock(now);
+      document.getElementById("leaveTargetDisplay").textContent = state.settings.leaveTarget;
+
+      const diffMins = Math.round((leaveDate - now) / 60000);
+      const minsEl = document.getElementById("minsToLeave");
+      minsEl.className = "hud-val";
+      if (diffMins > 15) {
+        minsEl.textContent = `${diffMins} דק׳`;
+        minsEl.classList.add("good");
+      } else if (diffMins >= 0) {
+        minsEl.textContent = `${diffMins} דק׳`;
+        minsEl.classList.add("warn");
+      } else {
+        minsEl.textContent = `איחור ${Math.abs(diffMins)} דק׳`;
+        minsEl.classList.add("urgent");
+      }
+
+      const idx = state.morning.currentIndex;
+      const allDone = state.morning.completedIds.length === DEFAULT_MORNING_TASKS.length;
+      const focusCard = document.getElementById("morningFocusCard");
+      const alertBanner = document.getElementById("wakeAlertBanner");
+      const selfieBox = document.getElementById("selfieBox");
+      const selfiePreview = document.getElementById("selfiePreview");
+      const selfieStatus = document.getElementById("selfieStatusText");
+      const primaryBtn = document.getElementById("primaryActionBtn");
+      const skipSelfieBtn = document.getElementById("skipSelfieBtn");
+
+      focusCard.classList.remove("wake-alert");
+      alertBanner.classList.add("hidden");
+
+      if (!allDone) {
+        const task = DEFAULT_MORNING_TASKS[idx] || DEFAULT_MORNING_TASKS[0];
+        const stepSecs = Math.max(0, Math.floor((Date.now() - (state.morning.stepStartedAt || Date.now())) / 1000));
+        document.getElementById("stepBadge").textContent = `שלב ${idx + 1} מתוך ${DEFAULT_MORNING_TASKS.length}`;
+        document.getElementById("stepTimer").textContent = formatMMSS(stepSecs);
+        document.getElementById("currentTaskTitle").textContent = `${task.icon} ${task.title}`;
+        document.getElementById("currentTaskSub").textContent = task.sub;
+
+        const isWakeStep = idx === 0;
+        if (isWakeStep && now > wakeDate) {
+          const lateWakeMins = Math.floor((now - wakeDate) / 60000);
+          alertBanner.classList.remove("hidden");
+          alertBanner.textContent = `⏰ עברה שעת היעד לקימה (${state.settings.wakeTarget}) ב-${lateWakeMins} דקות! כל דקה נוספת במיטה מקצרת את זמן הארוחה והטלפון.`;
+          if (state.settings.wakeNag) {
+            focusCard.classList.add("wake-alert");
+          }
+        }
+
+        if (state.settings.wakeNag && Date.now() - (state.morning.lastNagAt || 0) >= 90000) {
+          state.morning.lastNagAt = Date.now();
+          saveState();
+          if (isWakeStep) {
+            playBeep(880, 0.16, 3);
+            focusCard.classList.add("wake-alert");
+          } else if (stepSecs >= 180) {
+            playBeep(620, 0.14, 2);
+          }
+        }
+
+        if (isWakeStep && state.settings.requireSelfie) {
+          selfieBox.classList.remove("hidden");
+          if (state.morning.selfieDataUrl) {
+            selfiePreview.src = state.morning.selfieDataUrl;
+            selfiePreview.classList.remove("hidden");
+            selfieStatus.textContent = "✅ סלפי קימה צולם! אפשר לעבור לשלב הבא.";
+            primaryBtn.className = "btn-primary";
+            primaryBtn.textContent = "סיימתי לקום ➔ עבור להתלבשות";
+            skipSelfieBtn.classList.add("hidden");
+          } else if (state.morning.selfieBypassed) {
+            selfiePreview.classList.add("hidden");
+            selfieStatus.textContent = "אישור קימה ידני הופעל";
+            primaryBtn.className = "btn-primary";
+            primaryBtn.textContent = "אשר קימה ועבור לשלב הבא ➔";
+            skipSelfieBtn.classList.add("hidden");
+          } else {
+            selfiePreview.classList.add("hidden");
+            selfieStatus.textContent = "נדרש צילום סלפי כדי לאשר שאתה מחוץ למיטה";
+            primaryBtn.className = "btn-primary camera-btn";
+            primaryBtn.textContent = "📸 צלם סלפי מחוץ למיטה";
+            skipSelfieBtn.classList.remove("hidden");
+          }
+        } else {
+          selfieBox.classList.add("hidden");
+          skipSelfieBtn.classList.add("hidden");
+          primaryBtn.className = "btn-primary";
+          primaryBtn.textContent = `סיימתי "${task.title}" ➔`;
+        }
+      } else {
+        document.getElementById("stepBadge").textContent = "כל 5 המשימות הושלמו!";
+        document.getElementById("stepTimer").textContent = "✓";
+        document.getElementById("currentTaskTitle").textContent = "🎉 השער פתוח!";
+        document.getElementById("currentTaskSub").textContent = "סיימת את כל משימות הבוקר. עכשיו אפשר לאכול ולהיות עם הטלפון לפי הטיימר.";
+        selfieBox.classList.add("hidden");
+        skipSelfieBtn.classList.add("hidden");
+        primaryBtn.className = "btn-primary";
+        primaryBtn.textContent = "התחל סבב בוקר חדש";
+      }
+
+      const gateCard = document.getElementById("phoneGateCard");
+      const gatePill = document.getElementById("gateStatusPill");
+      const gateDesc = document.getElementById("gateDesc");
+      const phoneDisp = document.getElementById("phoneCountdownDisplay");
+      const gateBtn = document.getElementById("gateActionBtn");
+
+      const gateUnlocked = allDone || now >= phoneOpenDate || state.morning.phoneTimerStarted;
+      gateCard.classList.toggle("unlocked", gateUnlocked);
+
+      if (state.morning.phoneTimerStarted && state.morning.phoneTimerEndsAt) {
+        const remSecs = Math.floor((state.morning.phoneTimerEndsAt - Date.now()) / 1000);
+        gatePill.className = "pill success";
+        gatePill.textContent = "פתוח עכשיו";
+        gateDesc.textContent = `זמן ארוחת בוקר וטלפון פעיל (יציאה ב-${state.settings.leaveTarget}).`;
+        phoneDisp.classList.remove("hidden");
+        if (remSecs > 0) {
+          phoneDisp.classList.remove("done");
+          phoneDisp.textContent = formatMMSS(remSecs);
+          gateBtn.textContent = "הפעל מחדש טיימר 20 דקות";
+        } else {
+          phoneDisp.classList.add("done");
+          phoneDisp.textContent = "00:00";
+          gateBtn.textContent = "הזמן נגמר – מתארגנים ליציאה";
+        }
+      } else if (gateUnlocked) {
+        gatePill.className = "pill success";
+        gatePill.textContent = "מוכן לפתיחה";
+        gateDesc.textContent = "לחץ להפעלת הטיימר של הארוחה והטלפון.";
+        phoneDisp.classList.add("hidden");
+        gateBtn.textContent = `הפעל טיימר ${phoneMins} דקות לארוחה וטלפון`;
+      } else {
+        gatePill.className = "pill warn";
+        gatePill.textContent = `נעול • נפתח ב-${formatClock(phoneOpenDate)}`;
+        gateDesc.textContent = `ייפתח אוטומטית אחרי 5 המשימות או ב-${formatClock(phoneOpenDate)} (${phoneMins} דקות לפני היציאה).`;
+        phoneDisp.classList.add("hidden");
+        gateBtn.textContent = `טיימר ${phoneMins} דקות ייפתח בהמשך`;
+      }
+
+      document.getElementById("morningProgressCount").textContent =
+        `${state.morning.completedIds.length}/${DEFAULT_MORNING_TASKS.length} הושלמו`;
+
+      const listEl = document.getElementById("morningTaskList");
+      listEl.innerHTML = "";
+      DEFAULT_MORNING_TASKS.forEach((t, i) => {
+        const isDone = state.morning.completedIds.includes(t.id);
+        const isCurrent = !allDone && i === idx;
+        const row = document.createElement("div");
+        row.className = `task-row ${isDone ? "done" : ""} ${isCurrent ? "current" : ""}`;
+        row.innerHTML = `
+          <div class="task-left">
+            <span class="task-icon">${t.icon}</span>
+            <span class="task-name">${t.title}</span>
+          </div>
+          <span class="task-status">${isDone ? "✅ הושלם" : isCurrent ? "עכשיו" : "ממתין"}</span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      const victoryCard = document.getElementById("victoryCard");
+      const timerDone = state.morning.phoneTimerStarted && state.morning.phoneTimerEndsAt && Date.now() >= state.morning.phoneTimerEndsAt;
+      victoryCard.classList.toggle("hidden", !(allDone && timerDone));
+    }
+
+    function renderEvening() {
+      const doneIds = state.evening.completedIds;
+      document.getElementById("eveningProgressPill").textContent =
+        `${doneIds.length}/${DEFAULT_EVENING_TASKS.length} הושלמו`;
+
+      const listEl = document.getElementById("eveningTaskList");
+      listEl.innerHTML = "";
+      DEFAULT_EVENING_TASKS.forEach(t => {
+        const isDone = doneIds.includes(t.id);
+        const row = document.createElement("div");
+        row.className = `task-row ${isDone ? "done" : ""}`;
+        row.onclick = () => toggleEveningTask(t.id);
+        row.innerHTML = `
+          <div class="task-left">
+            <span class="task-icon">${t.icon}</span>
+            <div>
+              <div class="task-name">${t.title}</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">${t.sub}</div>
+            </div>
+          </div>
+          <span class="task-status">${isDone ? "✅ הושלם" : "לחץ לסימון"}</span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      const victoryCard = document.getElementById("victoryCard");
+      victoryCard.classList.toggle("hidden", doneIds.length !== DEFAULT_EVENING_TASKS.length);
+    }
+
+    function renderAll() {
+      renderTopBar();
+      if (state.activeTab === "morning") {
+        renderMorning();
+      } else {
+        renderEvening();
+      }
+    }
+
+    renderAll();
+    setInterval(renderAll, 1000);
+  </script>
+</body>
+</html>
