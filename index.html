@@ -1,0 +1,639 @@
+<!-- טורבו בוקר | Version 3.1 -->
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-title" content="טורבו בוקר" />
+  <title>טורבו בוקר ⚡</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --border: rgba(255,255,255,0.09);
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1120 0%, #0f172a 45%, #111827 100%);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: 14px 14px 36px;
+    }
+
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.2px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .icon-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 800;
+      padding: 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active.morning {
+      background: linear-gradient(135deg, #f59e0b, #f97316);
+      color: #0f172a;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+    }
+
+    .mode-btn.active.evening {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.3);
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .hud-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .hud-val {
+      font-size: 17px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-val.urgent {
+      color: var(--red);
+    }
+
+    .hud-val.good {
+      color: var(--green);
+    }
+
+    .hud-val.warn {
+      color: var(--amber);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.22);
+    }
+
+    .focus-card {
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(180deg, #1e293b 0%, #172033 100%);
+    }
+
+    .focus-card.wake-alert {
+      border-color: rgba(239, 68, 68, 0.8);
+      animation: pulseAlert 1.2s ease-in-out 2;
+    }
+
+    @keyframes pulseAlert {
+      0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+      50% { box-shadow: 0 0 24px rgba(239, 68, 68, 0.45); }
+    }
+
+    .focus-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+    }
+
+    .pill.warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+    }
+
+    .pill.danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+    }
+
+    .pill.success {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+    }
+
+    .step-timer {
+      font-size: 14px;
+      font-weight: 800;
+      color: #e2e8f0;
+      background: var(--card-2);
+      padding: 5px 10px;
+      border-radius: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .focus-title {
+      font-size: 25px;
+      font-weight: 900;
+      margin: 6px 0;
+      line-height: 1.25;
+    }
+
+    .focus-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0 0 14px;
+      line-height: 1.45;
+    }
+
+    .alert-banner {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .selfie-box {
+      background: var(--card-2);
+      border: 1px dashed rgba(56, 189, 248, 0.55);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .selfie-preview {
+      width: 112px;
+      height: 112px;
+      object-fit: cover;
+      border-radius: 16px;
+      border: 2px solid var(--green);
+      display: block;
+      margin: 8px auto 6px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #052e16;
+      box-shadow: 0 8px 22px rgba(34, 197, 94, 0.3);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary.camera-btn {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.32);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--card-2);
+      color: var(--text);
+      margin-top: 8px;
+    }
+
+    .btn-link-subtle {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      margin-top: 8px;
+      display: inline-block;
+    }
+
+    .gate-card {
+      border: 2px solid rgba(245, 158, 11, 0.45);
+      background: linear-gradient(180deg, #24263b 0%, #1c2235 100%);
+    }
+
+    .gate-card.unlocked {
+      border-color: rgba(34, 197, 94, 0.65);
+      background: linear-gradient(180deg, #162b24 0%, #14222b 100%);
+    }
+
+    .gate-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .gate-title {
+      font-size: 18px;
+      font-weight: 900;
+      margin: 0;
+    }
+
+    .phone-timer-big {
+      font-size: 34px;
+      font-weight: 900;
+      text-align: center;
+      margin: 10px 0;
+      font-variant-numeric: tabular-nums;
+      color: #4ade80;
+    }
+
+    .phone-timer-big.done {
+      color: #f87171;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+
+    .task-row.done {
+      opacity: 0.6;
+      background: rgba(34, 197, 94, 0.08);
+      border-color: rgba(34, 197, 94, 0.25);
+    }
+
+    .task-row.current {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .task-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .task-icon {
+      font-size: 20px;
+    }
+
+    .task-name {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .task-row.done .task-name {
+      text-decoration: line-through;
+    }
+
+    .task-status {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .victory {
+      text-align: center;
+      padding: 14px 6px;
+    }
+
+    .victory .trophy {
+      font-size: 50px;
+      margin-bottom: 8px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #e2e8f0;
+    }
+
+    .field input[type="time"],
+    .field input[type="number"],
+    .field input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card-2);
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">⚡</div>
+        <div>
+          <h1>טורבו בוקר</h1>
+          <p id="dateSubtitle">טוען שגרה...</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" id="soundToggleBtn" title="השתקה / הפעלת צליל">🔊</button>
+        <button class="icon-btn" id="openParentBtn" title="הגדרות הורים">⚙️</button>
+      </div>
+    </div>
+
+    <div class="mode-switch">
+      <button class="mode-btn active morning" id="tabMorning" onclick="switchTab('morning')">☀️ בוקר</button>
+      <button class="mode-btn evening" id="tabEvening" onclick="switchTab('evening')">🌙 ערב (20:30)</button>
+    </div>
+
+    <div id="morningHud" class="hud">
+      <div class="hud-card">
+        <div class="hud-label">שעה עכשיו</div>
+        <div class="hud-val" id="clockNow">--:--</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">יציאה מהבית</div>
+        <div class="hud-val warn" id="leaveTargetDisplay">07:50</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">זמן עד יציאה</div>
+        <div class="hud-val" id="minsToLeave">-- דק׳</div>
+      </div>
+    </div>
+
+    <div id="morningView">
+      <div class="card focus-card" id="morningFocusCard">
+        <div class="focus-top">
+          <span class="pill" id="stepBadge">שלב 1 מתוך 5</span>
+          <span class="step-timer" id="stepTimer">00:00</span>
+        </div>
+
+        <div id="wakeAlertBanner" class="alert-banner hidden"></div>
+
+        <div class="focus-title" id="currentTaskTitle">לקום מהמיטה</div>
+        <p class="focus-sub" id="currentTaskSub">רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לאשר שקמת.</p>
+
+        <div class="selfie-box hidden" id="selfieBox">
+          <div style="font-size:13px; font-weight:800; color:#38bdf8;">📸 אימות קימה מחוץ למיטה</div>
+          <img id="selfiePreview" class="selfie-preview hidden" alt="סלפי קימה" />
+          <div id="selfieStatusText" style="font-size:12px; color:var(--muted); margin-top:4px;">טרם צולמה תמונת סלפי להיום</div>
+        </div>
+
+        <input type="file" id="selfieInput" accept="image/*" capture="user" class="hidden" />
+
+        <button class="btn-primary camera-btn" id="primaryActionBtn" onclick="handlePrimaryMorningAction()">
+          📸 צלם סלפי מחוץ למיטה
+        </button>
+
+        <div style="text-align:center;">
+          <button class="btn-link-subtle hidden" id="skipSelfieBtn" onclick="bypassSelfieOnce()">
+            בעיה במצלמה? אשר קימה ידנית
+          </button>
+        </div>
+      </div>
+
+      <div class="card gate-card" id="phoneGateCard">
+        <div class="gate-header">
+          <h2 class="gate-title">🔒 שער ארוחת בוקר וטלפון</h2>
+          <span class="pill warn" id="gateStatusPill">נפתח ב-07:30 או אחרי 5 משימות</span>
+        </div>
+        <p class="focus-sub" id="gateDesc" style="margin-bottom:8px;">
+          אחרי סיום 5 המשימות (או ב-07:30) נפתח טיימר של 20 דקות לארוחה וטלפון.
+        </p>
+        <div class="phone-timer-big hidden" id="phoneCountdownDisplay">20:00</div>
+        <button class="btn-secondary" id="gateActionBtn" onclick="handleGateAction()">
+          הפעל טיימר 20 דקות לארוחה וטלפון
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>סדר המשימות בבוקר</span>
+          <span id="morningProgressCount">0/5 הושלמו</span>
+        </div>
+        <div class="task-list" id="morningTaskList"></div>
+      </div>
+    </div>
+
+    <div id="eveningView" class="hidden">
+      <div class="card">
+        <div class="focus-top">
+          <span class="pill" style="background:rgba(139,92,246,0.18); color:#c4b5fd;">שגרת ערב • סביב 20:30</span>
+          <span class="step-timer" id="eveningProgressPill">0/3 הושלמו</span>
+        </div>
+        <div class="focus-title" style="font-size:21px;">אפשר לבחור בכל סדר שנוח לך</div>
+        <p class="focus-sub">להתקלח, לאכול ארוחת ערב ולסדר תיק למחר. לחץ על משימה כדי לסמן שהסתיימה.</p>
+        <div class="task-list" id="eveningTaskList"></div>
+      </div>
+    </div>
+
+    <div class="card victory hidden" id="victoryCard">
+      <div class="trophy">🏆</div>
+      <h2 style="margin:0 0 6px;">אלוף! השלמת את השגרה</h2>
+      <p class="focus-sub" style="margin-bottom:12px;">כל הכבוד על ההתמדה והמעברים.</p>
+      <button class="btn-secondary" onclick="resetCurrentMode()">התחל סבב חדש</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="parentModal">
+    <div class="
