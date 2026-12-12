@@ -1,4 +1,4 @@
-<!-- טורבו בוקר | Version 3.2 -->
+<!-- טורבו בוקר | Version 3.3 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -566,7 +566,7 @@
     <div id="morningView">
       <div class="card focus-card" id="morningFocusCard">
         <div class="focus-top">
-          <span class="pill" id="stepBadge">שלב 1 מתוך 5</span>
+          <span class="pill" id="stepBadge">שלב 1 מתוך 6</span>
           <span class="step-timer" id="stepTimer">00:00</span>
         </div>
 
@@ -597,21 +597,21 @@
       <div class="card gate-card" id="phoneGateCard">
         <div class="gate-header">
           <h2 class="gate-title">🔒 שער ארוחת בוקר וטלפון</h2>
-          <span class="pill warn" id="gateStatusPill">נפתח ב-07:30 או אחרי 5 משימות</span>
+          <span class="pill warn" id="gateStatusPill">נפתח אחרי 6 משימות או לפני היציאה</span>
         </div>
         <p class="focus-sub" id="gateDesc" style="margin-bottom:8px;">
-          אחרי סיום 5 המשימות (או ב-07:30) נפתח טיימר של 20 דקות לארוחה וטלפון.
+          אחרי סיום 6 המשימות (כולל ארוחת בוקר וריטלין) או בסמוך לשעת הפתיחה נפתח טיימר של 20 דקות.
         </p>
         <div class="phone-timer-big hidden" id="phoneCountdownDisplay">20:00</div>
         <button class="btn-secondary" id="gateActionBtn" onclick="handleGateAction()">
-          הפעל טיימר 20 דקות לארוחה וטלפון
+          הפעל טיימר 20 דקות
         </button>
       </div>
 
       <div class="card">
         <div class="section-title">
           <span>סדר המשימות בבוקר</span>
-          <span id="morningProgressCount">0/5 הושלמו</span>
+          <span id="morningProgressCount">0/6 הושלמו</span>
         </div>
         <div class="task-list" id="morningTaskList"></div>
       </div>
@@ -658,7 +658,7 @@
     <div class="modal">
       <h2 style="margin:0 0 6px;">⚙️ הגדרות הורים — טורבו בוקר</h2>
       <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">
-        שינוי שעות היעד, משך זמן הטלפון והארוחה, ואישור סלפי לקימה.
+        שינוי שעות היעד, משך זמן הטיימר, ואישור סלפי לקימה.
       </p>
 
       <div class="field">
@@ -672,7 +672,7 @@
       </div>
 
       <div class="field">
-        <label for="cfgPhoneMins">משך זמן ארוחת בוקר + טלפון (דקות)</label>
+        <label for="cfgPhoneMins">משך זמן טיימר סיום / מסך (דקות)</label>
         <input type="number" id="cfgPhoneMins" min="5" max="45" />
       </div>
 
@@ -704,15 +704,16 @@
   </div>
 
   <script>
-    const SCHEMA_VERSION = 3;
-    const STORAGE_KEY = "turbo_boker_state_v3";
+    const SCHEMA_VERSION = 3.3;
+    const STORAGE_KEY = "turbo_boker_state_v3_3";
 
     const DEFAULT_MORNING_TASKS = [
       { id: "wake", icon: "🛏️", title: "לקום מהמיטה", sub: "רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לעבור לשלב הבא.", requiresSelfie: true },
       { id: "dress", icon: "👕", title: "להתלבש", sub: "בגדים מלאים כולל נעליים. משימה אחת בכל פעם!" },
       { id: "brush", icon: "🪥", title: "לצחצח שיניים", sub: "צחצוח יסודי ושטיפת פנים." },
       { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת." },
-      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין", sub: "לקחת עם כוס מים לפני שמתיישבים." }
+      { id: "breakfast", icon: "🥣", title: "ארוחת בוקר", sub: "לאכול ארוחת בוקר מסודרת לפני שלב הריטלין." },
+      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין", sub: "לקחת עם כוס מים אחרי ארוחת הבוקר." }
     ];
 
     const DEFAULT_EVENING_TASKS = [
@@ -1086,7 +1087,7 @@
         if (isWakeStep && now > wakeDate) {
           const lateWakeMins = Math.floor((now - wakeDate) / 60000);
           alertBanner.classList.remove("hidden");
-          alertBanner.textContent = `⏰ עברה שעת היעד לקימה (${state.settings.wakeTarget}) ב-${lateWakeMins} דקות! כל דקה נוספת במיטה מקצרת את זמן הארוחה והטלפון.`;
+          alertBanner.textContent = `⏰ עברה שעת היעד לקימה (${state.settings.wakeTarget}) ב-${lateWakeMins} דקות! כל דקה נוספת במיטה מקצרת את זמן ההתארגנות והמסך.`;
           if (state.settings.wakeNag) {
             focusCard.classList.add("wake-alert");
           }
@@ -1132,10 +1133,10 @@
           primaryBtn.textContent = `סיימתי "${task.title}" ➔`;
         }
       } else {
-        document.getElementById("stepBadge").textContent = "כל 5 המשימות הושלמו!";
+        document.getElementById("stepBadge").textContent = "כל 6 המשימות הושלמו!";
         document.getElementById("stepTimer").textContent = "✓";
         document.getElementById("currentTaskTitle").textContent = "🎉 השער פתוח!";
-        document.getElementById("currentTaskSub").textContent = "סיימת את כל משימות הבוקר. עכשיו אפשר לאכול ולהיות עם הטלפון לפי הטיימר.";
+        document.getElementById("currentTaskSub").textContent = "סיימת את כל משימות הבוקר כולל ארוחת בוקר וריטלין.";
         selfieBox.classList.add("hidden");
         skipSelfieBtn.classList.add("hidden");
         primaryBtn.className = "btn-primary";
@@ -1155,12 +1156,12 @@
         const remSecs = Math.floor((state.morning.phoneTimerEndsAt - Date.now()) / 1000);
         gatePill.className = "pill success";
         gatePill.textContent = "פתוח עכשיו";
-        gateDesc.textContent = `זמן ארוחת בוקר וטלפון פעיל (יציאה ב-${state.settings.leaveTarget}).`;
+        gateDesc.textContent = `טיימר פעיל (יציאה ב-${state.settings.leaveTarget}).`;
         phoneDisp.classList.remove("hidden");
         if (remSecs > 0) {
           phoneDisp.classList.remove("done");
           phoneDisp.textContent = formatMMSS(remSecs);
-          gateBtn.textContent = "הפעל מחדש טיימר 20 דקות";
+          gateBtn.textContent = `הפעל מחדש טיימר ${phoneMins} דקות`;
         } else {
           phoneDisp.classList.add("done");
           phoneDisp.textContent = "00:00";
@@ -1169,13 +1170,13 @@
       } else if (gateUnlocked) {
         gatePill.className = "pill success";
         gatePill.textContent = "מוכן לפתיחה";
-        gateDesc.textContent = "לחץ להפעלת הטיימר של הארוחה והטלפון.";
+        gateDesc.textContent = "לחץ להפעלת הטיימר.";
         phoneDisp.classList.add("hidden");
-        gateBtn.textContent = `הפעל טיימר ${phoneMins} דקות לארוחה וטלפון`;
+        gateBtn.textContent = `הפעל טיימר ${phoneMins} דקות`;
       } else {
         gatePill.className = "pill warn";
         gatePill.textContent = `נעול • נפתח ב-${formatClock(phoneOpenDate)}`;
-        gateDesc.textContent = `ייפתח אוטומטית אחרי 5 המשימות או ב-${formatClock(phoneOpenDate)} (${phoneMins} דקות לפני היציאה).`;
+        gateDesc.textContent = `ייפתח אוטומטית אחרי 6 המשימות או ב-${formatClock(phoneOpenDate)} (${phoneMins} דקות לפני היציאה).`;
         phoneDisp.classList.add("hidden");
         gateBtn.textContent = `טיימר ${phoneMins} דקות ייפתח בהמשך`;
       }
