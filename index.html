@@ -1,4 +1,4 @@
-<!-- טורבו בוקר | Version 3.3 -->
+<!-- טורבו בוקר | Version 3.4 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -596,15 +596,15 @@
 
       <div class="card gate-card" id="phoneGateCard">
         <div class="gate-header">
-          <h2 class="gate-title">🔒 שער ארוחת בוקר וטלפון</h2>
-          <span class="pill warn" id="gateStatusPill">נפתח אחרי 6 משימות או לפני היציאה</span>
+          <h2 class="gate-title">🍽️📱 ארוחת בוקר וטלפון (עד 10 דק׳ לפני יציאה)</h2>
+          <span class="pill warn" id="gateStatusPill">ממתין לסיום סידור תיק</span>
         </div>
         <p class="focus-sub" id="gateDesc" style="margin-bottom:8px;">
-          אחרי סיום 6 המשימות (כולל ארוחת בוקר וריטלין) או בסמוך לשעת הפתיחה נפתח טיימר של 20 דקות.
+          נפתח אחרי שווידאת סידור תיק. בזמן הזה הטלפון פתוח והארוחה מוגבלת עד 10 דקות לפני שעת היציאה, ואז נותרות 10 דקות לריטלין ויציאה.
         </p>
-        <div class="phone-timer-big hidden" id="phoneCountdownDisplay">20:00</div>
+        <div class="phone-timer-big hidden" id="phoneCountdownDisplay">00:00</div>
         <button class="btn-secondary" id="gateActionBtn" onclick="handleGateAction()">
-          הפעל טיימר 20 דקות
+          התחל ארוחת בוקר וטלפון עד 10 דק׳ לפני יציאה
         </button>
       </div>
 
@@ -672,7 +672,7 @@
       </div>
 
       <div class="field">
-        <label for="cfgPhoneMins">משך זמן טיימר סיום / מסך (דקות)</label>
+        <label for="cfgPhoneMins">משך זמן טיימר גיבוי / מסך (דקות)</label>
         <input type="number" id="cfgPhoneMins" min="5" max="45" />
       </div>
 
@@ -704,16 +704,17 @@
   </div>
 
   <script>
-    const SCHEMA_VERSION = 3.3;
-    const STORAGE_KEY = "turbo_boker_state_v3_3";
+    const SCHEMA_VERSION = 3.4;
+    const STORAGE_KEY = "turbo_boker_state_v3_4";
+    const PREP_BUFFER_MINUTES = 10;
 
     const DEFAULT_MORNING_TASKS = [
       { id: "wake", icon: "🛏️", title: "לקום מהמיטה", sub: "רגליים על הרצפה! צלם סלפי מחוץ למיטה כדי לעבור לשלב הבא.", requiresSelfie: true },
       { id: "dress", icon: "👕", title: "להתלבש", sub: "בגדים מלאים כולל נעליים. משימה אחת בכל פעם!" },
       { id: "brush", icon: "🪥", title: "לצחצח שיניים", sub: "צחצוח יסודי ושטיפת פנים." },
-      { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת." },
-      { id: "breakfast", icon: "🥣", title: "ארוחת בוקר", sub: "לאכול ארוחת בוקר מסודרת לפני שלב הריטלין." },
-      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין", sub: "לקחת עם כוס מים אחרי ארוחת הבוקר." }
+      { id: "bag", icon: "🎒", title: "לוודא שסידרת תיק", sub: "מחברות, קלמר, בקבוק מים ואוכל מוכנים ליד הדלת — אחרי זה נפתח שלב ארוחת הבוקר והטלפון." },
+      { id: "breakfast", icon: "🥣📱", title: "ארוחת בוקר (טלפון פתוח)", sub: "מתחיל אחרי וידוא התיק. הטלפון פתוח והזמן מוגבל עד 10 דקות לפני שעת היציאה." },
+      { id: "ritalin", icon: "💊", title: "לקחת כדור ריטלין ולצאת", sub: "חלון של 10 דקות אחרונות לפני היציאה: לקחת ריטלין עם מים ולהתארגן ליציאה." }
     ];
 
     const DEFAULT_EVENING_TASKS = [
@@ -747,8 +748,8 @@
           lastNagAt: 0,
           selfieDataUrl: null,
           selfieBypassed: false,
-          phoneTimerEndsAt: null,
-          phoneTimerStarted: false
+          breakfastWindowStarted: false,
+          breakfastEndsAt: null
         },
         evening: {
           completedIds: []
@@ -818,6 +819,11 @@
       return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h || 0, m || 0, 0, 0);
     }
 
+    function getBreakfastCutoffDate() {
+      const leaveDate = parseTimeToTodayDate(state.settings.leaveTarget);
+      return new Date(leaveDate.getTime() - PREP_BUFFER_MINUTES * 60 * 1000);
+    }
+
     function formatClock(dateObj) {
       return dateObj.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
     }
@@ -866,8 +872,8 @@
       state.morning.stepStartedAt = Date.now();
       state.morning.lastNagAt = 0;
 
-      if (state.morning.currentIndex === DEFAULT_MORNING_TASKS.length && !state.morning.phoneTimerStarted) {
-        startPhoneTimer();
+      if (task.id === "bag") {
+        startBreakfastAndPhoneWindow();
       }
 
       saveState();
@@ -904,24 +910,22 @@
       reader.readAsDataURL(file);
     });
 
-    function startPhoneTimer() {
-      const mins = Number(state.settings.phoneMinutes) || 20;
-      state.morning.phoneTimerStarted = true;
-      state.morning.phoneTimerEndsAt = Date.now() + mins * 60 * 1000;
+    function startBreakfastAndPhoneWindow() {
+      const cutoff = getBreakfastCutoffDate();
+      state.morning.breakfastWindowStarted = true;
+      state.morning.breakfastEndsAt = cutoff.getTime();
       saveState();
       playBeep(660, 0.2, 2);
     }
 
-    function handleGateAction() {
-      const allDone = state.morning.completedIds.length === DEFAULT_MORNING_TASKS.length;
-      const now = new Date();
-      const leaveDate = parseTimeToTodayDate(state.settings.leaveTarget);
-      const phoneOpenDate = new Date(leaveDate.getTime() - (Number(state.settings.phoneMinutes) || 20) * 60 * 1000);
+    function isBagVerified() {
+      return state.morning.completedIds.includes("bag");
+    }
 
-      if (allDone || now >= phoneOpenDate || state.morning.phoneTimerStarted) {
-        startPhoneTimer();
-        renderAll();
-      }
+    function handleGateAction() {
+      if (!isBagVerified()) return;
+      startBreakfastAndPhoneWindow();
+      renderAll();
     }
 
     function toggleEveningTask(id) {
@@ -945,8 +949,8 @@
           lastNagAt: 0,
           selfieDataUrl: null,
           selfieBypassed: false,
-          phoneTimerEndsAt: null,
-          phoneTimerStarted: false
+          breakfastWindowStarted: false,
+          breakfastEndsAt: null
         };
       } else {
         state.evening.completedIds = [];
@@ -1020,6 +1024,9 @@
       state.settings.phoneMinutes = Math.max(5, Math.min(45, Number(document.getElementById("cfgPhoneMins").value) || 20));
       state.settings.requireSelfie = document.getElementById("cfgRequireSelfie").checked;
       state.settings.wakeNag = document.getElementById("cfgWakeNag").checked;
+      if (state.morning.breakfastWindowStarted) {
+        state.morning.breakfastEndsAt = getBreakfastCutoffDate().getTime();
+      }
       saveState();
       closeParentModal();
       renderAll();
@@ -1042,8 +1049,7 @@
       const now = new Date();
       const leaveDate = parseTimeToTodayDate(state.settings.leaveTarget);
       const wakeDate = parseTimeToTodayDate(state.settings.wakeTarget);
-      const phoneMins = Number(state.settings.phoneMinutes) || 20;
-      const phoneOpenDate = new Date(leaveDate.getTime() - phoneMins * 60 * 1000);
+      const cutoffDate = getBreakfastCutoffDate();
 
       document.getElementById("clockNow").textContent = formatClock(now);
       document.getElementById("leaveTargetDisplay").textContent = state.settings.leaveTarget;
@@ -1087,10 +1093,16 @@
         if (isWakeStep && now > wakeDate) {
           const lateWakeMins = Math.floor((now - wakeDate) / 60000);
           alertBanner.classList.remove("hidden");
-          alertBanner.textContent = `⏰ עברה שעת היעד לקימה (${state.settings.wakeTarget}) ב-${lateWakeMins} דקות! כל דקה נוספת במיטה מקצרת את זמן ההתארגנות והמסך.`;
+          alertBanner.textContent = `⏰ עברה שעת היעד לקימה (${state.settings.wakeTarget}) ב-${lateWakeMins} דקות! כל דקה נוספת במיטה מקצרת את זמן ארוחת הבוקר והטלפון.`;
           if (state.settings.wakeNag) {
             focusCard.classList.add("wake-alert");
           }
+        }
+
+        if (task.id === "ritalin" && now >= cutoffDate) {
+          const remToLeave = Math.max(0, Math.ceil((leaveDate - now) / 60000));
+          alertBanner.classList.remove("hidden");
+          alertBanner.textContent = `💊 זמן ריטלין והתארגנות אחרונה: נותרו ${remToLeave} דקות עד ליציאה ב-${state.settings.leaveTarget}.`;
         }
 
         if (state.settings.wakeNag && Date.now() - (state.morning.lastNagAt || 0) >= 90000) {
@@ -1135,8 +1147,8 @@
       } else {
         document.getElementById("stepBadge").textContent = "כל 6 המשימות הושלמו!";
         document.getElementById("stepTimer").textContent = "✓";
-        document.getElementById("currentTaskTitle").textContent = "🎉 השער פתוח!";
-        document.getElementById("currentTaskSub").textContent = "סיימת את כל משימות הבוקר כולל ארוחת בוקר וריטלין.";
+        document.getElementById("currentTaskTitle").textContent = "🎉 מוכנים ליציאה!";
+        document.getElementById("currentTaskSub").textContent = "ארוחת הבוקר, הטלפון והריטלין הושלמו בזמן.";
         selfieBox.classList.add("hidden");
         skipSelfieBtn.classList.add("hidden");
         primaryBtn.className = "btn-primary";
@@ -1149,36 +1161,41 @@
       const phoneDisp = document.getElementById("phoneCountdownDisplay");
       const gateBtn = document.getElementById("gateActionBtn");
 
-      const gateUnlocked = allDone || now >= phoneOpenDate || state.morning.phoneTimerStarted;
-      gateCard.classList.toggle("unlocked", gateUnlocked);
+      const bagDone = isBagVerified();
+      const breakfastDone = state.morning.completedIds.includes("breakfast");
+      const remSecsToCutoff = Math.floor((cutoffDate.getTime() - Date.now()) / 1000);
 
-      if (state.morning.phoneTimerStarted && state.morning.phoneTimerEndsAt) {
-        const remSecs = Math.floor((state.morning.phoneTimerEndsAt - Date.now()) / 1000);
+      gateCard.classList.toggle("unlocked", bagDone && !breakfastDone);
+
+      if (!bagDone) {
+        gatePill.className = "pill warn";
+        gatePill.textContent = "נפתח אחרי וידוא תיק";
+        gateDesc.textContent = `יתחיל מיד אחרי שתוודא שסידרת תיק, וייסגר ב-${formatClock(cutoffDate)} (10 דקות לפני היציאה) לטובת ריטלין ויציאה.`;
+        phoneDisp.classList.add("hidden");
+        gateBtn.textContent = "קודם ודא סידור תיק";
+      } else if (breakfastDone) {
         gatePill.className = "pill success";
-        gatePill.textContent = "פתוח עכשיו";
-        gateDesc.textContent = `טיימר פעיל (יציאה ב-${state.settings.leaveTarget}).`;
+        gatePill.textContent = "ארוחה וטלפון הסתיימו";
+        gateDesc.textContent = `כעת חלון 10 הדקות האחרונות שלפני היציאה (${state.settings.leaveTarget}): ריטלין והתארגנות אחרונה.`;
+        phoneDisp.classList.add("hidden");
+        gateBtn.textContent = "ארוחת הבוקר הושלמה";
+      } else {
         phoneDisp.classList.remove("hidden");
-        if (remSecs > 0) {
+        if (remSecsToCutoff > 0) {
+          gatePill.className = "pill success";
+          gatePill.textContent = `פתוח • נסגר ב-${formatClock(cutoffDate)}`;
+          gateDesc.textContent = `הטלפון פתוח בזמן ארוחת הבוקר. הסגירה ב-${formatClock(cutoffDate)} משאירה 10 דקות לריטלין ויציאה.`;
           phoneDisp.classList.remove("done");
-          phoneDisp.textContent = formatMMSS(remSecs);
-          gateBtn.textContent = `הפעל מחדש טיימר ${phoneMins} דקות`;
+          phoneDisp.textContent = formatMMSS(remSecsToCutoff);
+          gateBtn.textContent = `סנכרן ספירה עד ${formatClock(cutoffDate)}`;
         } else {
+          gatePill.className = "pill danger";
+          gatePill.textContent = "עבר זמן הארוחה – עוברים לריטלין";
+          gateDesc.textContent = `הגיעה שעת הסגירה (${formatClock(cutoffDate)}). נותרות 10 דקות לריטלין וליציאה לבית הספר.`;
           phoneDisp.classList.add("done");
           phoneDisp.textContent = "00:00";
-          gateBtn.textContent = "הזמן נגמר – מתארגנים ליציאה";
+          gateBtn.textContent = "סגור טלפון ועבור לריטלין";
         }
-      } else if (gateUnlocked) {
-        gatePill.className = "pill success";
-        gatePill.textContent = "מוכן לפתיחה";
-        gateDesc.textContent = "לחץ להפעלת הטיימר.";
-        phoneDisp.classList.add("hidden");
-        gateBtn.textContent = `הפעל טיימר ${phoneMins} דקות`;
-      } else {
-        gatePill.className = "pill warn";
-        gatePill.textContent = `נעול • נפתח ב-${formatClock(phoneOpenDate)}`;
-        gateDesc.textContent = `ייפתח אוטומטית אחרי 6 המשימות או ב-${formatClock(phoneOpenDate)} (${phoneMins} דקות לפני היציאה).`;
-        phoneDisp.classList.add("hidden");
-        gateBtn.textContent = `טיימר ${phoneMins} דקות ייפתח בהמשך`;
       }
 
       document.getElementById("morningProgressCount").textContent =
@@ -1202,8 +1219,7 @@
       });
 
       const victoryCard = document.getElementById("victoryCard");
-      const timerDone = state.morning.phoneTimerStarted && state.morning.phoneTimerEndsAt && Date.now() >= state.morning.phoneTimerEndsAt;
-      victoryCard.classList.toggle("hidden", !(allDone && timerDone));
+      victoryCard.classList.toggle("hidden", !allDone);
     }
 
     function renderEvening() {
